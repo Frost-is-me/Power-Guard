@@ -1,0 +1,16 @@
+[Unit]
+Description=PowerGuard AI Backend Server
+After=network.target mosquitto.service
+Wants=mosquitto.service
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/PowerGuard/powerguard-backend
+Environment=PATH=/home/pi/PowerGuard/powerguard-backend/venv/bin:/usr/bin
+ExecStart=/home/pi/PowerGuard/powerguard-backend/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

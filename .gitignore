@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+*.db
+powerguard-backend/data/
+
+# Node
+node_modules/
+powerguard-frontend/dist/
+
+# Environment
+.env
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
