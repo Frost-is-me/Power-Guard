@@ -1,0 +1,16 @@
+[Unit]
+Description=PowerGuard AI Edge Sensor Agent
+After=network.target mosquitto.service powerguard-backend.service
+Wants=mosquitto.service
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/PowerGuard/raspberry-pi
+Environment=PATH=/home/pi/PowerGuard/powerguard-backend/venv/bin:/usr/bin
+ExecStart=/home/pi/PowerGuard/powerguard-backend/venv/bin/python edge_agent.py --simulate
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
