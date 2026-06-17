@@ -1,5 +1,6 @@
 import logging
 import json
+import asyncio
 from typing import Any
 import httpx
 import google.generativeai as genai
@@ -285,7 +286,7 @@ async def chat_with_copilot(
         
         # Initialize the model
         model = genai.GenerativeModel(
-            model_name="gemini-1.5-pro",
+            model_name="gemini-2.0-flash",
             system_instruction=prompt
         )
         
@@ -293,7 +294,9 @@ async def chat_with_copilot(
         
         # Start chat session and send message
         chat = model.start_chat(history=conversation_history[:-1])
-        response = await chat.send_message_async(request.message)
+        
+        # Use asyncio.to_thread to run the synchronous API call without blocking
+        response = await asyncio.to_thread(chat.send_message, request.message)
         
         response_text = response.text
         
