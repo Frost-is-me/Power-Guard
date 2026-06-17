@@ -34,10 +34,10 @@ class Settings(BaseSettings):
     MQTT_TELEMETRY_TOPIC: str = "powerguard/sensors"
     MQTT_RELAY_COMMAND_TOPIC: str = "powerguard/relay/command"
 
-    # Anthropic Claude API (Arabic diagnostic summaries)
-    ANTHROPIC_API_KEY: str = Field(
+    # Google Gemini API (Arabic diagnostic summaries)
+    GEMINI_API_KEY: str = Field(
         default="",
-        validation_alias=AliasChoices("ANTHROPIC_API_KEY", "CLAUDE_API_KEY"),
+        validation_alias=AliasChoices("GEMINI_API_KEY", "GOOGLE_API_KEY"),
     )
 
     # Running mode: 'test' (simulation) or 'real' (live API)

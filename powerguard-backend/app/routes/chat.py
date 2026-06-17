@@ -2,6 +2,7 @@ import logging
 import json
 from typing import Any
 import httpx
+import google.generativeai as genai
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -229,9 +230,9 @@ async def chat_with_copilot(
     mode = settings.POWERGUARD_MODE.lower()
     
     # Verify we actually have a valid key if mode is set to real
-    has_key = settings.ANTHROPIC_API_KEY and settings.ANTHROPIC_API_KEY != "your-api-key-here"
+    has_key = settings.GEMINI_API_KEY and settings.GEMINI_API_KEY != "your-api-key-here"
     if mode == "real" and not has_key:
-        logger.warning("POWERGUARD_MODE is set to 'real' but ANTHROPIC_API_KEY is not configured. Falling back to 'test' mode.")
+        logger.warning("POWERGUARD_MODE is set to 'real' but GEMINI_API_KEY is not configured. Falling back to 'test' mode.")
         mode = "test"
 
     if mode == "test":
@@ -248,7 +249,7 @@ async def chat_with_copilot(
             mode="test"
         )
 
-    # Mode is real: Call Claude 3.5 via HTTPX
+    # Mode is real: Call Google Gemini API
     latest_voltage = latest.voltage if latest else 230.0
     latest_current = latest.current if latest else 0.0
     latest_temp = latest.temperature if latest else 25.0
@@ -265,53 +266,45 @@ async def chat_with_copilot(
         system_logs=logs_str
     )
 
-    messages_payload = []
-    # Feed chat history to Claude payload
+    # Build conversation history for Gemini
+    conversation_history = []
     for msg in request.history:
-        messages_payload.append({"role": msg.role, "content": msg.content})
-    messages_payload.append({"role": "user", "content": request.message})
+        conversation_history.append({
+            "role": "user" if msg.role == "user" else "model",
+            "parts": [{"text": msg.content}]
+        })
+    conversation_history.append({
+        "role": "user",
+        "parts": [{"text": request.message}]
+    })
 
-    # Call Anthropic Claude API
+    # Call Google Gemini API
     try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            headers = {
-                "x-api-key": settings.ANTHROPIC_API_KEY,
-                "anthropic-version": "2023-06-01",
-                "content-type": "application/json",
-            }
-            body = {
-                "model": "claude-3-5-sonnet-20241022",
-                "max_tokens": 1200,
-                "system": prompt,
-                "messages": messages_payload,
-            }
-            
-            logger.info("Sending chat query to Claude API...")
-            api_res = await client.post(
-                "https://api.anthropic.com/v1/messages",
-                headers=headers,
-                json=body
-            )
-            
-            if api_res.status_code != 200:
-                error_body = api_res.text
-                logger.error(f"Claude API returned status {api_res.status_code}: {error_body}")
-                raise HTTPException(
-                    status_code=api_res.status_code, 
-                    detail=f"Claude API Error: {error_body}"
-                )
-            
-            response_json = api_res.json()
-            response_text = response_json["content"][0]["text"]
-            
-            return schemas.ChatResponse(
-                response=response_text,
-                warning=None,
-                mode="real"
-            )
+        # Configure Gemini with API key
+        genai.configure(api_key=settings.GEMINI_API_KEY)
+        
+        # Initialize the model
+        model = genai.GenerativeModel(
+            model_name="gemini-1.5-pro",
+            system_instruction=prompt
+        )
+        
+        logger.info("Sending chat query to Google Gemini API...")
+        
+        # Start chat session and send message
+        chat = model.start_chat(history=conversation_history[:-1])
+        response = await chat.send_message_async(request.message)
+        
+        response_text = response.text
+        
+        return schemas.ChatResponse(
+            response=response_text,
+            warning=None,
+            mode="real"
+        )
 
-    except httpx.HTTPError as exc:
-        logger.error(f"HTTP communication error with Claude API: {exc}")
+    except Exception as exc:
+        logger.error(f"Google Gemini API request failed: {exc}")
         # Fall back to simulation mode so system keeps working
         sim_response = generate_simulated_response(
             request.message,
@@ -322,6 +315,6 @@ async def chat_with_copilot(
         )
         return schemas.ChatResponse(
             response=sim_response,
-            warning=f"Claude API request failed ({type(exc).__name__}). Running fallback simulated response.",
+            warning=f"Gemini API request failed ({type(exc).__name__}). Running fallback simulated response.",
             mode="test"
         )

@@ -4,7 +4,7 @@ AI service stubs for Phase 1.
 Production replacements:
   - TensorFlow Lite  : on-device outage forecasting from telemetry windows
   - YOLOv8           : Raspberry Pi Camera Module V2 visual fault detection
-  - Claude 3 Haiku   : Arabic diagnostic summaries via Anthropic API
+  - Google Gemini    : Arabic diagnostic summaries via Google Generative AI API
 """
 
 from __future__ import annotations
@@ -102,13 +102,12 @@ class AIService:
         context: dict[str, Any],
     ) -> str:
         """
-        Claude 3 Haiku stub: produce Arabic explanation of what/why/next steps.
+        Google Gemini stub: produce Arabic explanation of what/why/next steps.
 
-        When ANTHROPIC_API_KEY is configured, this can be wired to the real API.
+        When GEMINI_API_KEY is configured, this can be wired to the real API.
         """
-        if settings.ANTHROPIC_API_KEY and settings.ANTHROPIC_API_KEY != "your-api-key-here":
-            logger.info("Claude API key present — stub would call Anthropic here")
-            # Production: httpx POST to https://api.anthropic.com/v1/messages
+        if settings.GEMINI_API_KEY and settings.GEMINI_API_KEY != "your-api-key-here":
+            logger.info("Gemini API key present — stub would call Google Generative AI here")
 
         voltage = context.get("voltage", "—")
         current = context.get("current", "—")

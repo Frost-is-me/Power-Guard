@@ -51,10 +51,11 @@ CREATE DATABASE powerguard;
 Edit `.env` in the project root:
 
 ```env
-DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/powerguard
+DATABASE_URL=sqlite+aiosqlite:///./data/powerguard.db
 MQTT_BROKER_HOST=localhost
 MQTT_BROKER_PORT=1883
-ANTHROPIC_API_KEY=your-api-key-here
+GEMINI_API_KEY=your-gemini-api-key-here
+POWERGUARD_MODE=test
 HOST=0.0.0.0
 PORT=8000
 ```
