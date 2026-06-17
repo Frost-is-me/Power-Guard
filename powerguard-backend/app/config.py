@@ -40,6 +40,12 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("ANTHROPIC_API_KEY", "CLAUDE_API_KEY"),
     )
 
+    # Running mode: 'test' (simulation) or 'real' (live API)
+    POWERGUARD_MODE: str = Field(
+        default="test",
+        validation_alias=AliasChoices("POWERGUARD_MODE"),
+    )
+
     # HTTP / ASGI server
     HOST: str = "0.0.0.0"
     PORT: int = 8000

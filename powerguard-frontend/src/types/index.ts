@@ -33,3 +33,15 @@ export interface ForecastPoint {
   predicted_voltage: number;
   outage_risk: number;
 }
+
+export interface ChatMessage {
+  role: "user" | "assistant" | "system";
+  content: string;
+}
+
+export interface ChatResponse {
+  response: string;
+  warning: string | null;
+  mode: "test" | "real";
+}
+

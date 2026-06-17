@@ -13,6 +13,7 @@ from app.config import settings
 from app.database import close_db, init_db
 from app.routes.analytics import router as analytics_router
 from app.routes.system_status import router as system_status_router
+from app.routes.chat import router as chat_router
 from app.services import mqtt_service
 from app.services.socket_service import sio
 
@@ -61,6 +62,7 @@ fastapi_app.add_middleware(
 
 fastapi_app.include_router(analytics_router, prefix="/api")
 fastapi_app.include_router(system_status_router, prefix="/api")
+fastapi_app.include_router(chat_router, prefix="/api")
 
 
 @fastapi_app.get("/api-info")

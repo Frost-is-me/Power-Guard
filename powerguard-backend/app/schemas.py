@@ -120,3 +120,25 @@ class SystemHealthResponse(BaseModel):
         default_factory=lambda: {1: False, 2: False, 3: False, 4: False},
         description="Last known relay channel states",
     )
+
+
+# ---------------------------------------------------------------------------
+# Chat (SCADA Operator Assistant)
+# ---------------------------------------------------------------------------
+
+
+class ChatMessage(BaseModel):
+    role: str = Field(..., description="Message author role: user | assistant | system")
+    content: str = Field(..., description="Raw text of the message")
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., description="Latest query message from the operator")
+    history: list[ChatMessage] = Field(default_factory=list, description="Previous message exchange")
+
+
+class ChatResponse(BaseModel):
+    response: str = Field(..., description="Response content (Markdown formatted)")
+    warning: str | None = Field(None, description="Operational warning if running in simulation or degraded state")
+    mode: str = Field(..., description="Current running mode: test | real")
+

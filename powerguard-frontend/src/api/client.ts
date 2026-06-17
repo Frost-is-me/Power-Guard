@@ -1,4 +1,4 @@
-import type { ForecastPoint, RelayChannel, SystemHealth, SystemLog, Telemetry } from "../types";
+import type { ChatMessage, ChatResponse, ForecastPoint, RelayChannel, SystemHealth, SystemLog, Telemetry } from "../types";
 
 const API = "";
 
@@ -41,5 +41,15 @@ export async function controlRelay(channels: RelayChannel[]): Promise<void> {
 export async function fetchRelayStates(): Promise<{ channels: RelayChannel[]; mqtt_connected: boolean }> {
   const res = await fetch(`${API}/api/status/relay`);
   if (!res.ok) throw new Error("Failed to fetch relay states");
+  return res.json();
+}
+
+export async function sendChatMessage(message: string, history: ChatMessage[]): Promise<ChatResponse> {
+  const res = await fetch(`${API}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message, history }),
+  });
+  if (!res.ok) throw new Error("Failed to send chat message");
   return res.json();
 }
