@@ -22,6 +22,10 @@ import signal
 import sys
 import time
 from typing import Any
+import cv2
+import base64
+from datetime import datetime
+import platform
 
 import paho.mqtt.client as mqtt
 
@@ -32,7 +36,7 @@ import paho.mqtt.client as mqtt
 BROKER = os.getenv("MQTT_BROKER_HOST", "localhost")
 PORT = int(os.getenv("MQTT_BROKER_PORT", "1883"))
 TELEMETRY_TOPIC = "powerguard/sensors"
-RELAY_TOPIC = "powerguard/relay/command"
+CAMERA_TOPIC = "powerguard/camera"
 
 # BCM pin numbers for 4-channel relay module
 RELAY_PINS = {1: 17, 2: 27, 3: 22, 4: 23}
@@ -229,7 +233,7 @@ def shutdown(sig, frame):
 def main() -> None:
     parser = argparse.ArgumentParser(description="PowerGuard Pi Edge Agent")
     parser.add_argument("--simulate", action="store_true", help="Force sensor simulation")
-    parser.add_argument("--interval", type=float, default=5.0, help="Seconds between readings")
+    parser.add_argument("--camera-interval", type=float, default=0.0, help="Seconds between camera captures (0 to disable)")
     args = parser.parse_args()
 
     simulate = args.simulate or not HAS_GPIO
@@ -259,11 +263,33 @@ def main() -> None:
     client.loop_start()
     logger.info("Publishing telemetry every %.1fs to %s", args.interval, TELEMETRY_TOPIC)
 
+    last_cam_time = 0.0
     while running:
+        now = time.time()
         reading = read_sensors(simulate)
         client.publish(TELEMETRY_TOPIC, json.dumps(reading), qos=1)
         logger.info("Published: V=%.1f  I=%.2f  T=%.1f", reading["voltage"], reading["current"], reading["temperature"])
+        if args.camera_interval > 0 and (now - last_cam_time) >= args.camera_interval:
+            # Capture image
+            if platform.system() == "Windows":
+                cap = cv2.VideoCapture(0)
+                ret, frame = cap.read()
+                cap.release()
+            else:
+                cam = cv2.VideoCapture(0)
+                ret, frame = cam.read()
+                cam.release()
+            if ret:
+                _, buf = cv2.imencode('.jpg', frame)
+                b64_img = base64.b64encode(buf.tobytes()).decode('utf-8')
+                payload = json.dumps({"timestamp": datetime.utcnow().isoformat(), "image": b64_img, "type": "visual"})
+                client.publish(CAMERA_TOPIC, payload, qos=1)
+                logger.info("Published camera frame")
+            else:
+                logger.warning("Camera capture failed")
+            last_cam_time = now
         time.sleep(args.interval)
+
 
     client.loop_stop()
     client.disconnect()

@@ -132,6 +132,51 @@ On any device connected to the same WiFi network, open a browser and go to:
 ```
 http://YOUR_PI_IP:8000
 ```
+http://YOUR_PI_IP:8000
+```
+
+## Using the Camera (Windows & Raspberry Pi)
+
+### Windows (Laptop) – USB/Webcam
+1. Install the required Python packages (already in `requirements.txt`):
+   ```powershell
+   pip install opencv-python pillow
+   ```
+2. Run the edge agent in simulation mode with a camera interval (seconds):
+   ```powershell
+   cd "c:\visual studio codes\Random Projects\PowerGuard\raspberry-pi"
+   python edge_agent.py --simulate --camera-interval 5
+   ```
+   This captures a frame every 5 seconds and publishes it to the MQTT topic `powerguard/camera`.
+3. Verify the frames are being sent:
+   ```powershell
+   mosquitto_sub -h localhost -t powerguard/camera -v
+   ```
+
+### Raspberry Pi – Pi Camera V2
+1. Enable the camera interface on the Pi:
+   ```bash
+   sudo raspi-config   # Interface Options → Camera → Enable
+   sudo reboot
+   ```
+2. Install the required libraries (already in `requirements.txt`).
+3. Run the edge agent with the camera interval:
+   ```bash
+   cd ~/PowerGuard/raspberry-pi
+   python edge_agent.py --camera-interval 10
+   ```
+   The Pi will capture an image every 10 seconds and publish it to `powerguard/camera`.
+4. (Optional) If you want both sensor data **and** camera frames, keep the default telemetry interval (`--interval`) and add `--camera-interval` as a separate flag.
+
+## Viewing the Camera Feed in the Dashboard
+1. Open the PowerGuard web UI (http://YOUR_PI_IP:8000).
+2. A new **Camera** panel appears on the right side of the dashboard showing the latest frame.
+   * The panel updates automatically when a new image is published.
+   * If you don’t see the panel, ensure the `powerguard/camera` MQTT topic is receiving messages (use `mosquitto_sub` to check).
+3. You can also view raw JSON payloads by subscribing to the topic as shown above.
+
+---
+
 
 **Find your Pi's IP address:**
 ```bash
