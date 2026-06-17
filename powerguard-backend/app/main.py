@@ -30,6 +30,12 @@ FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "powerguard-fron
 async def lifespan(app: FastAPI):
     """Startup: DB tables + MQTT background loop. Shutdown: clean disconnect."""
     logger.info("Starting %s v%s", settings.PROJECT_NAME, settings.PROJECT_VERSION)
+    logger.info(
+        "Chat mode=%s | Gemini key configured=%s | Gemini model=%s",
+        settings.POWERGUARD_MODE,
+        bool(settings.GEMINI_API_KEY and settings.GEMINI_API_KEY != "your-api-key-here"),
+        settings.GEMINI_MODEL,
+    )
 
     await init_db()
     logger.info("Database initialized at %s", settings.data_dir)

@@ -39,6 +39,12 @@ class Settings(BaseSettings):
         default="",
         validation_alias=AliasChoices("GEMINI_API_KEY", "GOOGLE_API_KEY"),
     )
+    # Use gemini-2.5-flash on free tier; older models (gemini-1.x, gemini-2.0-flash)
+    # are removed or have zero quota on many AI Studio projects.
+    GEMINI_MODEL: str = Field(
+        default="gemini-2.5-flash",
+        validation_alias=AliasChoices("GEMINI_MODEL"),
+    )
 
     # Running mode: 'test' (simulation) or 'real' (live API)
     POWERGUARD_MODE: str = Field(

@@ -210,22 +210,26 @@ sudo raspi-config
 # → Interface Options → 1-Wire → Enable → Reboot
 ```
 
-### ACS712 Current Sensor
-```
-ACS712 VCC → Pi 5V (Pin 2)
-ACS712 GND → Pi GND (Pin 6)
-ACS712 OUT → MCP3008 CH1 (via SPI ADC)
+### GY-219 Current Sensor (instead of ACS712)
+```text
+GY-219 Vcc  → Pi 5V (Pin 2)
+GY-219 GND  → Pi GND (Pin 6)
+GY-219 SDA  → Pi GPIO 3  (Pin 5)
+GY-219 SCL  → Pi GPIO 5  (Pin 29)
 ```
 
-### 4-Channel Relay Module
+### 4-Channel Relay Module (updated pins)
+```text
+Relay VCC → Pi 5V (Pin 4)
+Relay GND → Pi GND (Pin 14)
+Relay IN1 → Pi GPIO 11 (Pin 23)  — Backup Power
+Relay IN2 → Pi GPIO 13 (Pin 33)  — Main Load
+Relay IN3 → Pi GPIO 22 (Pin 15)  — Auxiliary (unchanged)
+Relay IN4 → Pi GPIO 23 (Pin 16)  — Spare (unchanged)
 ```
-Relay VCC → Pi 5V
-Relay GND → Pi GND
-Relay IN1 → Pi GPIO 17 (Pin 11)  — Backup Power
-Relay IN2 → Pi GPIO 27 (Pin 13)  — Main Load
-Relay IN3 → Pi GPIO 22 (Pin 15)  — Auxiliary
-Relay IN4 → Pi GPIO 23 (Pin 16)  — Spare
-```
+
+These pin assignments are used in the **ai‑gem** branch (and other AI branches). The **Starting‑branch** and **main** retain the original ACS and relay mappings.
+
 
 ### After Wiring Real Hardware
 Edit the edge service to use real sensors instead of simulation:

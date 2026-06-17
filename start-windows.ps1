@@ -6,6 +6,8 @@ $ProjectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $BackendDir  = Join-Path $ProjectRoot "powerguard-backend"
 $EdgeDir     = Join-Path $ProjectRoot "raspberry-pi"
 $VenvPython  = Join-Path $BackendDir "venv\Scripts\python.exe"
+$Port = $env:PORT
+if (-not $Port) { $Port = 8000 }
 $VenvUvicorn = Join-Path $BackendDir "venv\Scripts\uvicorn.exe"
 
 $BackendProc = $null
@@ -20,17 +22,22 @@ function Stop-PowerGuard {
     }
 }
 
-Write-Host ""
-Write-Host "=== PowerGuard AI - Windows Start ===" -ForegroundColor Cyan
+if (-not $env:POWERGUARD_MODE) {
+    $env:POWERGUARD_MODE = "real"
+}
+Write-Host "Starting PowerGuard AI (mode=$env:POWERGUARD_MODE) on port $Port..." -ForegroundColor Green
 Write-Host ""
 
 if (-not (Test-Path $VenvPython)) {
     Write-Host "Setting up Python environment..." -ForegroundColor Yellow
     Set-Location $BackendDir
     python -m venv venv
-    & (Join-Path $BackendDir "venv\Scripts\pip.exe") install -r requirements.txt -q
-    & (Join-Path $BackendDir "venv\Scripts\pip.exe") install -r (Join-Path $ProjectRoot "raspberry-pi\requirements.txt") -q
 }
+
+# Ensure required backend and edge dependencies are installed even when the venv already exists.
+Set-Location $BackendDir
+& (Join-Path $BackendDir "venv\Scripts\pip.exe") install -r requirements.txt -q
+& (Join-Path $BackendDir "venv\Scripts\pip.exe") install -r (Join-Path $ProjectRoot "raspberry-pi\requirements.txt") -q
 
 $DistDir = Join-Path $ProjectRoot "powerguard-frontend\dist"
 if (-not (Test-Path $DistDir)) {
@@ -40,13 +47,13 @@ if (-not (Test-Path $DistDir)) {
     npm run build
 }
 
-Write-Host "Starting backend on http://localhost:8000 ..." -ForegroundColor Green
+Write-Host "Starting backend on http://localhost:$Port ..." -ForegroundColor Green
 Set-Location $BackendDir
-$BackendProc = Start-Process -PassThru -NoNewWindow -FilePath $VenvUvicorn -ArgumentList @(
-    "app.main:app",
-    "--host", "0.0.0.0",
-    "--port", "8000"
-)
+    $BackendProc = Start-Process -PassThru -NoNewWindow -FilePath $VenvUvicorn -ArgumentList @(
+        "app.main:app",
+        "--host", "0.0.0.0",
+        "--port", "$Port"
+    )
 
 Start-Sleep -Seconds 3
 

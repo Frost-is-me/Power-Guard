@@ -3,7 +3,8 @@ import json
 import asyncio
 from typing import Any
 import httpx
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -138,7 +139,7 @@ def generate_simulated_response(
                 f"| درجة الحرارة | `{temp:.1f} °C` | {'⚠️ مرتفعة' if temp > 45 else '✅ طبيعي'} |\n"
                 f"| خط الطوارئ CH1 | `{ch1}` | - |\n"
                 f"| الحمل الرئيسي CH2 | `{ch2}` | - |\n\n"
-                f"*ملاحظة: النظام يعمل حالياً في وضع الاختبار (Test Mode). لتفعيل الإجابات الكاملة من Claude API، يرجى تشغيل النظام بوضع الذكاء الاصطناعي (`start-ai`).*"
+                f"*ملاحظة: النظام يعمل حالياً في وضع الاختبار (Test Mode). لتفعيل الإجابات الكاملة من Gemini API، يرجى تشغيل النظام بوضع الذكاء الاصطناعي (`start-ai`).*"
             )
     else:
         # English responses
@@ -190,7 +191,7 @@ def generate_simulated_response(
                 f"| Temperature | `{temp:.1f} °C` | {'⚠️ High' if temp > 45 else '✅ Nominal'} |\n"
                 f"| Emergency Line (CH1) | `{ch1}` | - |\n"
                 f"| Main Load (CH2) | `{ch2}` | - |\n\n"
-                f"*Note: The backend is running in Test Mode. To enable real-time predictions via the Claude API, restart the system in AI mode (`start-ai`).*"
+                f"*Note: The backend is running in Test Mode. To enable real-time predictions via the Gemini API, restart the system in AI mode (`start-ai`).*"
             )
 
 @router.post("", response_model=schemas.ChatResponse)
@@ -246,7 +247,7 @@ async def chat_with_copilot(
         )
         return schemas.ChatResponse(
             response=response_text,
-            warning="Simulation Mode (Test Mode) is active. Claude API calls are bypassed.",
+            warning="Simulation Mode (Test Mode) is active. Gemini API calls are bypassed.",
             mode="test"
         )
 
@@ -280,35 +281,45 @@ async def chat_with_copilot(
     })
 
     # Call Google Gemini API
-    try:
-        # Configure Gemini with API key
-        genai.configure(api_key=settings.GEMINI_API_KEY)
-        
-        # Initialize the model
-        model = genai.GenerativeModel(
-            model_name="gemini-2.0-flash",
-            system_instruction=prompt
+    client = genai.Client(api_key=settings.GEMINI_API_KEY)
+    gemini_models = list(
+        dict.fromkeys(
+            model
+            for model in (
+                settings.GEMINI_MODEL,
+                "gemini-2.5-flash",
+                "gemini-2.5-flash-lite",
+            )
+            if model
         )
-        
-        logger.info("Sending chat query to Google Gemini API...")
-        
-        # Start chat session and send message
-        chat = model.start_chat(history=conversation_history[:-1])
-        
-        # Use asyncio.to_thread to run the synchronous API call without blocking
-        response = await asyncio.to_thread(chat.send_message, request.message)
-        
-        response_text = response.text
-        
-        return schemas.ChatResponse(
-            response=response_text,
-            warning=None,
-            mode="real"
-        )
+    )
+    response = None
+    last_error = None
+    response_text = None
 
-    except Exception as exc:
-        logger.error(f"Google Gemini API request failed: {exc}")
-        # Fall back to simulation mode so system keeps working
+    for model_name in gemini_models:
+        try:
+            logger.info("Calling Gemini model %s", model_name)
+            response = await asyncio.to_thread(
+                client.models.generate_content,
+                model=model_name,
+                contents=conversation_history,
+                config=types.GenerateContentConfig(system_instruction=prompt),
+            )
+            response_text = response.text
+            if not response_text:
+                raise ValueError("Gemini returned an empty response")
+            logger.info("Gemini model %s succeeded", model_name)
+            break
+        except Exception as exc:
+            last_error = exc
+            response = None
+            response_text = None
+            logger.warning("Gemini model %s failed: %s", model_name, exc)
+            continue
+
+    if response is None or not response_text:
+        logger.error("Google Gemini API request failed for all models: %s", last_error)
         sim_response = generate_simulated_response(
             request.message,
             latest,
@@ -316,8 +327,18 @@ async def chat_with_copilot(
             recent_logs,
             relay_states
         )
+        error_hint = str(last_error)[:180] if last_error else "unknown error"
         return schemas.ChatResponse(
             response=sim_response,
-            warning=f"Gemini API request failed ({type(exc).__name__}). Running fallback simulated response.",
+            warning=(
+                f"Gemini API request failed ({type(last_error).__name__}: {error_hint}). "
+                "Restart the backend after updating .env or chat.py. "
+                "Running fallback simulated response."
+            ),
             mode="test"
         )
+    return schemas.ChatResponse(
+        response=response_text,
+        warning=None,
+        mode="real"
+    )
